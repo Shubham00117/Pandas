@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pandas Part 17 — The corr function</title>
+  <meta name="description" content="Pandas Study Notes — Part 17: The corr function. Detailed reference with code examples." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --surface2: #21262d;
+      --border:   #30363d;
+      --accent:   #58a6ff;
+      --accent2:  #79c0ff;
+      --green:    #3fb950;
+      --yellow:   #d29922;
+      --purple:   #bc8cff;
+      --red:      #f85149;
+      --text:     #e6edf3;
+      --muted:    #8b949e;
+      --code-bg:  #161b22;
+      --radius:   10px;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      line-height: 1.75;
+      min-height: 100vh;
+    }
+
+    /* ── Progress bar ─────────────────────────────────────────────────── */
+    .progress-bar {
+      position: fixed;
+      top: 0; left: 0;
+      height: 3px;
+      width: 39%;
+      background: linear-gradient(90deg, var(--accent), var(--purple));
+      z-index: 1000;
+      transition: width 0.3s ease;
+    }
+
+    /* ── Header ───────────────────────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 2rem 0;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    header::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, rgba(88,166,255,.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .header-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      background: rgba(88,166,255,.1);
+      border: 1px solid rgba(88,166,255,.3);
+      border-radius: 999px;
+      padding: .35rem 1rem;
+      font-size: .78rem;
+      color: var(--accent);
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+      font-weight: 600;
+    }
+    header h1 {
+      font-size: clamp(1.5rem, 4vw, 2.4rem);
+      font-weight: 700;
+      background: linear-gradient(135deg, #e6edf3 30%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.2;
+    }
+    .header-sub {
+      color: var(--muted);
+      margin-top: .5rem;
+      font-size: .92rem;
+    }
+
+    /* ── Layout ───────────────────────────────────────────────────────── */
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+    main {
+      padding: 2.5rem 0 4rem;
+    }
+
+    /* ── Navigation ───────────────────────────────────────────────────── */
+    .nav-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2.5rem;
+      gap: 1rem;
+    }
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: .5rem 1.1rem;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: .88rem;
+      font-weight: 500;
+      transition: all .2s ease;
+    }
+    .nav-btn:hover {
+      background: rgba(88,166,255,.1);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .part-counter {
+      font-size: .82rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* ── Card ─────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem 2rem;
+      margin-bottom: 1.75rem;
+      transition: border-color .2s ease;
+    }
+    .card:hover { border-color: rgba(88,166,255,.35); }
+
+    /* ── Typography ───────────────────────────────────────────────────── */
+    h2 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--accent2);
+      margin: 2rem 0 1rem;
+      padding-bottom: .4rem;
+      border-bottom: 1px solid var(--border);
+    }
+    h3, .sub-heading {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--purple);
+      margin: 1.5rem 0 .6rem;
+    }
+    p { margin-bottom: .9rem; color: var(--text); }
+    strong { color: #f0f6fc; font-weight: 600; }
+    em { color: var(--yellow); font-style: normal; }
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(88,166,255,.08);
+      border: 1px solid rgba(88,166,255,.2);
+      border-radius: 5px;
+      padding: .15em .45em;
+      font-size: .88em;
+      color: var(--accent2);
+    }
+
+    /* ── Code Block ───────────────────────────────────────────────────── */
+    .code-block {
+      position: relative;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin: 1rem 0 1.2rem;
+      overflow: hidden;
+    }
+    .code-block::before {
+      content: 'Python';
+      display: block;
+      padding: .45rem 1rem;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      font-size: .75rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: .06em;
+    }
+    .code-block pre {
+      overflow-x: auto;
+      padding: 1.1rem 1.3rem;
+    }
+    .code-block pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: .87rem;
+      color: #e6edf3;
+      white-space: pre;
+    }
+
+    /* ── Table ────────────────────────────────────────────────────────── */
+    .table-wrapper {
+      overflow-x: auto;
+      margin: 1rem 0 1.5rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    thead { background: var(--surface2); }
+    th {
+      padding: .65rem 1rem;
+      text-align: left;
+      color: var(--accent);
+      font-weight: 600;
+      border-bottom: 2px solid var(--border);
+    }
+    td {
+      padding: .6rem 1rem;
+      border-bottom: 1px solid rgba(48,54,61,.6);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) { background: rgba(255,255,255,.02); }
+    tr:hover { background: rgba(88,166,255,.04); }
+
+    /* ── Lists ────────────────────────────────────────────────────────── */
+    ul, ol {
+      padding-left: 1.4rem;
+      margin-bottom: 1rem;
+    }
+    li {
+      margin-bottom: .35rem;
+      color: var(--text);
+    }
+    li code { font-size: .85em; }
+
+    /* ── Footer ───────────────────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 2rem 0;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: .82rem;
+    }
+    .footer-nav {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+    .footer-nav a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: .8rem;
+      opacity: .8;
+      transition: opacity .2s;
+    }
+    .footer-nav a:hover { opacity: 1; }
+
+    /* ── Responsive ───────────────────────────────────────────────────── */
+    @media (max-width: 640px) {
+      .code-block pre { padding: .8rem; }
+      td, th { padding: .5rem .7rem; }
+      main { padding: 1.5rem 0 3rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar"></div>
+
+  <header>
+    <div class="container">
+      <div class="header-badge">🐼 Pandas Study Notes</div>
+      <h1>Part 17: The corr function</h1>
+      <p class="header-sub">Detailed reference with code examples &amp; practical insights</p>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+
+      <div class="nav-strip">
+        <a class="nav-btn" href="Part 16 - Applying Pivot Table to IPL Dataset.html">← Part 16</a>
+        <span class="part-counter">Part 17 of 43</span>
+        <a class="nav-btn" href="Part 18 - The rename() Function.html">Part 18 →</a>
+      </div>
+
+      <div class="card">
+        <p><code>corr()</code> computes the pairwise correlation between all numerical columns in a DataFrame. Correlation measures the linear relationship between two variables.</p>
+<h3 class="sub-heading">Correlation Values:</h3>
+<ul><li><code>+1.0</code> — Perfect positive correlation</li><li><code>0.0</code> — No linear correlation</li><li><code>-1.0</code> — Perfect negative correlation</li></ul>
+<h3 class="sub-heading">Basic Usage:</h3>
+<div class="code-block"><pre><code>df.corr()                        # Pearson correlation (default)
+df.corr(method='spearman')       # Spearman rank correlation
+df.corr(method='kendall')        # Kendall Tau correlation</code></pre></div>
+<h3 class="sub-heading">Single column correlation:</h3>
+<div class="code-block"><pre><code>df['Sales'].corr(df['Marketing_Spend'])</code></pre></div>
+<h3 class="sub-heading">Visualizing with Heatmap:</h3>
+<div class="code-block"><pre><code>import seaborn as sns
+import matplotlib.pyplot as plt
+
+sns.heatmap(df.corr(), annot=True, cmap='coolwarm')
+plt.show()</code></pre></div>
+<h3 class="sub-heading">Practical Use Cases:</h3>
+<ul><li>Feature selection in ML (drop highly correlated features)</li><li>Understanding relationships before modelling</li><li>Finding variables that are predictive of a target</li></ul>
+      </div>
+
+      <div class="nav-strip" style="margin-top:2rem;margin-bottom:0">
+        <a class="nav-btn" href="Part 16 - Applying Pivot Table to IPL Dataset.html">← Part 16</a>
+        <span class="part-counter">Part 17 of 43</span>
+        <a class="nav-btn" href="Part 18 - The rename() Function.html">Part 18 →</a>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>Pandas Notes · Part 17 of 43</p>
+      <div class="footer-nav">
+        <a href="Part 01 - Introduction to Pandas.html">1</a> <a href="Part 02 - Importing Data using read_csv().html">2</a> <a href="Part 03 - Important Functions and Attributes.html">3</a> <a href="Part 04 - Fetching Rows and Columns using iloc.html">4</a> <a href="Part 05 - Filtering DataFrame and Boolean Masking.html">5</a> <a href="Part 06 - The value_counts() Function.html">6</a> <a href="Part 07 - The Plot Function.html">7</a> <a href="Part 08 - Series Operations.html">8</a> <a href="Part 09 - The sort_values() Method.html">9</a> <a href="Part 10 - The drop_duplicates() Method.html">10</a> <a href="Part 11 - The Groupby() Function.html">11</a> <a href="Part 12 - Groupby on IPL Dataset.html">12</a> <a href="Part 13 - The isin() Function.html">13</a> <a href="Part 14 - The merge() Function.html">14</a> <a href="Part 15 - Pandas Pivot Table.html">15</a> <a href="Part 16 - Applying Pivot Table to IPL Dataset.html">16</a> <a href="Part 17 - The corr() Function.html">17</a> <a href="Part 18 - The rename() Function.html">18</a> <a href="Part 19 - set_index() and reset_index().html">19</a> <a href="Part 20 - The dropna() Method.html">20</a> <a href="Part 21 - The fillna() Method.html">21</a> <a href="Part 22 - The loc() Method - Label-based Indexing.html">22</a> <a href="Part 23 - loc vs iloc - Differences and Use Cases.html">23</a> <a href="Part 24 - The apply() Method.html">24</a> <a href="Part 25 - The map() and applymap() Methods.html">25</a> <a href="Part 26 - String Methods - str Accessor.html">26</a> <a href="Part 27 - str.contains(), str.split() and str.replace().html">27</a> <a href="Part 28 - The concat() Method.html">28</a> <a href="Part 29 - The join() Method - concat vs merge vs join.html">29</a> <a href="Part 30 - Reading JSON, Excel and SQL Files.html">30</a> <a href="Part 31 - Fetching Data from an API into DataFrame.html">31</a> <a href="Part 32 - Working with DateTime Data.html">32</a> <a href="Part 33 - Resampling and Time-based Groupby.html">33</a> <a href="Part 34 - MultiIndex - Hierarchical Indexing.html">34</a> <a href="Part 35 - Stacking and Unstacking a MultiIndex DataFrame.html">35</a> <a href="Part 36 - The melt() Method - Wide to Long Format.html">36</a> <a href="Part 37 - stack() and unstack() Methods.html">37</a> <a href="Part 38 - GroupBy with agg(), transform() and filter().html">38</a> <a href="Part 39 - The query() Method.html">39</a> <a href="Part 40 - Rolling and Expanding Window Functions.html">40</a> <a href="Part 41 - Categorical dtype - Memory Optimization.html">41</a> <a href="Part 42 - Memory Usage and dtype Optimization.html">42</a> <a href="Part 43 - End-to-End EDA using Pandas - Case Study.html">43</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
